@@ -274,11 +274,18 @@ line». Нові алерти не писались, `alert-bridge` нічого
   (`invalid ack`, `packet out of window`), пишучи мільйони алертів.
 
 **Виправлено:** `net.core.rmem_max = 32M` (`/etc/sysctl.d/99-tzsp.conf`),
-`tzsp2pcap -s 8388608` через drop-in
-`/etc/systemd/system/tzsp-receiver.service.d/buffer.conf`, рестарт
+drop-in `/etc/systemd/system/tzsp-receiver.service.d/buffer.conf` (містить
+`-s 8388608`, але фактично працює `rmem_default`, див. поправку нижче), рестарт
 `tzsp-receiver`. Контроль: 5 хв після зміни — приріст `RcvbufErrors` 0,
 stream-алертів 1 (`excessive retransmissions`, легітимний), `kernel_drops` 0.
 Додаткового захисту додає перевірка 8 у watchdog'у.
+
+**Поправка (10.12, 23:45).** `tzsp2pcap -s 8388608` виявився марним: `ss -unapm`
+показував `skmem rb212992`, тобто сокет лишався на `rmem_default`, попри
+піднятий `rmem_max`. Робочий важіль — **`net.core.rmem_default = 8388608`**
+(додано в той самий `/etc/sysctl.d/99-tzsp.conf`): після рестарту
+`skmem rb8388608`, 5 хв — приріст втрат 0, `d0` у колонці drops. Перевірка
+розміру буфера — тільки через `ss -unapm`, а не з віри в прапорець `-s`.
 
 Інструмент для повтору замірів: `tools/flow_sym.py <pcap>` — рахує потоки,
 односторонні потоки й збіги `(ip, seq)` без scapy/tshark (лише stdlib).
